@@ -8,19 +8,17 @@ schema_run_python_file = types.FunctionDeclaration(
     parameters=types.Schema(
         type=types.Type.OBJECT,
         properties={
-            "working_directory": types.Schema(
-                type=types.Type.STRING,
-                description="Working directory path for the .py file to run",
-            ),
             "file_path": types.Schema(
                 type=types.Type.STRING,
                 description="File path to the .py file to run",
             ),
             "args": types.Schema(
-                type=types.Type.STRING,
-                description="Arguments to change the behavior of the Python interpreter that runs the file"
+                type=types.Type.ARRAY,
+                items=types.Schema(type=types.Type.STRING),
+                description="Arguments to change the behavior of the script"
             )
         },
+        required=["file_path"],
     ),
 )
 
