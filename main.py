@@ -1,5 +1,6 @@
 import argparse
 import os
+import sys
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -39,35 +40,46 @@ def main():
     client = genai.Client(api_key=api_key)
     model = "gemini-2.5-flash"
 
-    response = client.models.generate_content(
-        model=model, 
-        contents=messages, 
-        config=types.GenerateContentConfig(
-            tools=[available_functions],
-            system_instruction=system_prompt  #, temperature=0
+    for _ in range(20):
+        response = client.models.generate_content(
+            model=model, 
+            contents=messages, 
+            config=types.GenerateContentConfig(
+                tools=[available_functions],
+                system_instruction=system_prompt  #, temperature=0
+                )
             )
-        )
+        
+        if response.candidates:
+            for candidate in response.candidates:
+                messages.append(candidate.content)
 
-    if verbose:
-        print(f"User prompt: {contents}")
-        show_token_metadata(response=response)
-    print("Response:")
-    if response.function_calls:
-        function_responses = []
-        for function_call in response.function_calls:
-            function_call_result = call_function(function_call, verbose=verbose)
-            if (
-                not function_call_result.parts 
-                or not function_call_result.parts[0].function_response 
-                or not function_call_result.parts[0].function_response.response
-                ):
-                raise Exception("Error: Some parts in the response are missing.")
+
+        if response.function_calls:
+            function_responses = []
+            for function_call in response.function_calls:
+                function_call_result = call_function(function_call, verbose=verbose)
+                if (
+                    not function_call_result.parts 
+                    or not function_call_result.parts[0].function_response 
+                    or not function_call_result.parts[0].function_response.response
+                    ):
+                    raise Exception("Error: Some parts in the response are missing.")
+                if verbose:
+                    print(f"-> {function_call_result.parts[0].function_response.response}")
+                function_responses.append(function_call_result.parts[0])
+        else:
             if verbose:
-                print(f"-> {function_call_result.parts[0].function_response.response}")
-            function_responses.append(function_call_result.parts[0])
-    else:
-        print(response.text)
-
+                print(f"User prompt: {contents}")
+                show_token_metadata(response=response)
+            print("Response:")
+            print(response.text)
+            return
+     
+        messages.append(types.Content(role="user", parts=function_responses))
+        
+    print("Error: Max interations reached without a final response", file=sys.stderr)
+    sys.exit(1)
 
 
 def show_token_metadata(response):
